@@ -94,8 +94,9 @@
       </div>
       <div><label for="amount">Your offer (USD)</label><input id="amount" type="number" min="1" step="1" placeholder="e.g. 1500" required></div>
       <div><label for="msg">Message (optional)</label><textarea id="msg" placeholder="Tell me how you plan to use the domain"></textarea></div>
-      <button class="btn primary" type="submit">Send offer</button>
-      <p class="note">Submitting opens your email app with the offer filled in.</p>
+      <input type="text" id="hp" name="_honey" style="display:none" tabindex="-1" autocomplete="off">
+      <button class="btn primary" type="submit" id="sendBtn">Send offer</button>
+      <p class="note" id="formNote">Or email directly: <a href="mailto:amirsaharkhiz72@gmail.com">amirsaharkhiz72@gmail.com</a></p>
     </form>
   </section>
 </main>
@@ -121,14 +122,33 @@
   const subject = encodeURIComponent("Offer for " + DOMAIN);
   document.getElementById("mailBtn").href = "mailto:" + OWNER_EMAIL + "?subject=" + subject;
 
-  document.getElementById("offerForm").addEventListener("submit", e => {
+  const form = document.getElementById("offerForm");
+  const btn = document.getElementById("sendBtn");
+  const note = document.getElementById("formNote");
+  form.addEventListener("submit", async e => {
     e.preventDefault();
+    if (document.getElementById("hp").value) return;
     const v = id => document.getElementById(id).value.trim();
-    const body = encodeURIComponent(
-      "Domain: " + DOMAIN + "\nName: " + v("name") + "\nEmail: " + v("email") +
-      "\nOffer: $" + v("amount") + " USD\n\n" + v("msg")
-    );
-    window.location.href = "mailto:" + OWNER_EMAIL + "?subject=" + subject + "&body=" + body;
+    btn.disabled = true; btn.textContent = "Sending…";
+    try {
+      const r = await fetch("https://formsubmit.co/ajax/" + OWNER_EMAIL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Accept": "application/json" },
+        body: JSON.stringify({
+          _subject: "Offer for " + DOMAIN + ": $" + v("amount"),
+          _template: "table",
+          _captcha: "false",
+          name: v("name"), email: v("email"), _replyto: v("email"),
+          offer_usd: v("amount"), message: v("msg") || "-"
+        })
+      });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok || String(j.success) !== "true") throw new Error(j.message || "failed");
+      form.innerHTML = '<h3 style="margin:0">Thanks! Your offer was sent.</h3><p class="note">You will get a reply within 48 hours.</p>';
+    } catch (err) {
+      btn.disabled = false; btn.textContent = "Send offer";
+      note.innerHTML = 'Could not send right now. Please email <a href="mailto:' + OWNER_EMAIL + '?subject=' + subject + '">' + OWNER_EMAIL + '</a> directly.';
+    }
   });
 </script>
 </body>
